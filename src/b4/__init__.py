@@ -2316,8 +2316,7 @@ class LoreMessage:
 
     def fix_trailers(self, extras: Optional[List[LoreTrailer]] = None,
                      copyccs: bool = False, addmysob: bool = False,
-                     fallback_order: str = '*',
-                     omit_trailers: Optional[List[str]] = None) -> None:
+                     fallback_order: str = '*') -> None:
 
         config = get_main_config()
 
