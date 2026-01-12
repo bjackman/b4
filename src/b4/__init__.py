@@ -154,6 +154,7 @@ DEFAULT_CONFIG: ConfigDictT = {
     'gpgbin': None,
     # When sending mail, use this sendemail identity configuration
     'sendemail-identity': None,
+    'omit-trailers': [],
 }
 
 # This is where we store actual config
@@ -2320,6 +2321,15 @@ class LoreMessage:
 
         config = get_main_config()
 
+        omit_trailers_cfg = config.get('omit-trailers')
+        omit_trailers = list()
+        if omit_trailers_cfg:
+            if isinstance(omit_trailers_cfg, str):
+                omit_trailers_cfg = [omit_trailers_cfg]
+            for entry in omit_trailers_cfg:
+                for subentry in entry.split(','):
+                    omit_trailers.append(subentry.strip().lower())
+
         bheaders, message, btrailers, basement, signature = LoreMessage.get_body_parts(self.body)
 
         sobtr = LoreTrailer()
@@ -3073,7 +3083,7 @@ def _setup_main_config(cmdargs: Optional[argparse.Namespace] = None) -> None:
     # so load them up and use as defaults
     topdir = git_get_toplevel()
     wtglobs = ['prep-*-check-cmd', 'send-*', '*mask', '*template*', 'trailer*', 'pw-*']
-    multivals = ['keyringsrc', 'am-perpatch-check-cmd', 'prep-perpatch-check-cmd']
+    multivals = ['keyringsrc', 'am-perpatch-check-cmd', 'prep-perpatch-check-cmd', 'omit-trailers']
     if topdir:
         wtcfg = os.path.join(topdir, '.b4-config')
         if os.access(wtcfg, os.R_OK):
@@ -3773,6 +3783,10 @@ def git_range_to_patches(gitdir: Optional[str], start: str, end: str,
 
         if msgid_tpt:
             msg.add_header('Message-Id', msgid_tpt % str(lsubject.counter))
+
+        lmsg = LoreMessage(msg)
+        lmsg.fix_trailers()
+        msg.set_payload(lmsg.body, charset='utf-8')
 
     return patches
 

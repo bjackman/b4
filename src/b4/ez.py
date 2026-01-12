@@ -1492,6 +1492,10 @@ def add_cover(csubject: b4.LoreSubject, msgid_tpt: str, patches: List[Tuple[str,
     cmsg.set_payload(cbody, charset='utf-8')
     cmsg.set_charset('utf-8')
 
+    clm = b4.LoreMessage(cmsg)
+    clm.fix_trailers()
+    cmsg.set_payload(clm.body, charset='utf-8')
+
     patches.insert(0, ('', cmsg))
     if thread:
         rethread(patches)
@@ -1539,6 +1543,11 @@ def mixin_cover(cbody: str, patches: List[Tuple[str, EmailMessage]]) -> None:
 
     pbody = b4.LoreMessage.rebuild_message(pheaders, pmessage, ptrailers, newbasement, csignature)
     msg.set_payload(pbody, charset='utf-8')
+
+    lm = b4.LoreMessage(msg)
+    lm.fix_trailers()
+    msg.set_payload(lm.body, charset='utf-8')
+
     # Check if the new body now has 8bit content and fix CTR
     if msg.get('Content-Transfer-Encoding') != '8bit' and not pbody.isascii():
         msg.replace_header('Content-Transfer-Encoding', '8bit')

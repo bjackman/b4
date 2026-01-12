@@ -137,6 +137,17 @@ These options control many of the core features of b4.
 
   Default: ``10``
 
+``b4.omit-trailers`` (v0.15+)
+  A list of trailers that b4 should always omit when generating patches.
+  This is useful for removing project-specific or internal trailers
+  that shouldn't be part of the final commit message (e.g. Gerrit's Change-Id).
+  Expects a comma-separated list or multiple configuration entries.
+  For example::
+
+      omit-trailers = Change-Id, Gerrit-Id
+
+  Default: ``None``
+
 .. _shazam_settings:
 
 ``am`` and ``shazam`` settings
