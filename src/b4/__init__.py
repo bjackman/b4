@@ -2433,7 +2433,7 @@ class LoreMessage:
                 logger.info('    + %s', sobtr.as_string(omit_extinfo=True))
 
         if omit_trailers and fixtrailers:
-            for ltr in fixtrailers:
+            for ltr in list(fixtrailers):
                 if ltr.lname in omit_trailers:
                     fixtrailers.remove(ltr)
 
