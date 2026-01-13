@@ -1,0 +1,361 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.12, pytest-9.0.2, pluggy-1.6.0 -- /home/jules/.pyenv/versions/3.12.12/bin/python3
+cachedir: .pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+collecting ... collected 4 items / 3 deselected / 1 selected
+
+src/tests/test_ez.py::test_trailers[trailers-thread-with-followups-None-None-trargs0-compareargs0-trailers-thread-with-followups-b4cfg0] FAILED [100%]
+
+=================================== FAILURES ===================================
+_ test_trailers[trailers-thread-with-followups-None-None-trargs0-compareargs0-trailers-thread-with-followups-b4cfg0] _
+
+sampledir = '/app/src/tests/samples'
+prepdir = '/tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo'
+mboxf = 'trailers-thread-with-followups', bundlef = None, rep = None
+trargs = [], compareargs = ['log', '--format=%ae%n%s%n%b---', 'HEAD~4..']
+compareout = 'trailers-thread-with-followups'
+b4cfg = {'shazam-am-flags': '--signoff'}
+
+    @pytest.mark.parametrize('mboxf, bundlef, rep, trargs, compareargs, compareout, b4cfg', [
+        ('trailers-thread-with-followups', None, None, [],
+         ['log', '--format=%ae%n%s%n%b---', 'HEAD~4..'], 'trailers-thread-with-followups',
+         {'shazam-am-flags': '--signoff'}),
+        ('trailers-thread-with-cover-followup', None, None, [],
+         ['log', '--format=%ae%n%s%n%b---', 'HEAD~4..'], 'trailers-thread-with-cover-followup',
+         {'shazam-am-flags': '--signoff'}),
+        # Test matching trailer updates by subject when patch-id changes
+        ('trailers-thread-with-followups', None, (b'vivendum', b'addendum'), [],
+         ['log', '--format=%ae%n%s%n%b---', 'HEAD~4..'], 'trailers-thread-with-followups-no-match',
+         {'shazam-am-flags': '--signoff'}),
+        # Test that we properly perserve commits with --- in them
+        ('trailers-thread-with-followups', 'trailers-with-tripledash', None, [],
+         ['log', '--format=%ae%n%s%n%b---', 'HEAD~4..'], 'trailers-thread-with-followups-and-tripledash',
+         None),
+    ])
+    def test_trailers(sampledir: str, prepdir: str, mboxf: str, bundlef: Optional[str], rep: Optional[Tuple[bytes, bytes]], trargs: List[str], compareargs: List[str], compareout: str, b4cfg: Dict[str, Any]) -> None:
+        if b4cfg:
+            b4.MAIN_CONFIG.update(b4cfg)
+        config = b4.get_main_config()
+        mfile = os.path.join(sampledir, f'{mboxf}.mbox')
+        assert os.path.exists(mfile)
+        if bundlef:
+            bfile = os.path.join(sampledir, f'{bundlef}.bundle')
+            assert os.path.exists(bfile)
+            gitargs = ['pull', '--rebase', bfile]
+            out, logstr = b4.git_run_command(None, gitargs)
+            assert out == 0
+        else:
+            assert config.get('shazam-am-flags') == '--signoff'
+            if rep:
+                with open(mfile, 'rb') as fh:
+                    contents = fh.read()
+                contents = contents.replace(rep[0], rep[1])
+                tfile = os.path.join(prepdir, '.git', 'modified.mbox')
+                with open(tfile, 'wb') as fh:
+                    fh.write(contents)
+            else:
+                tfile = mfile
+            b4args = ['--no-stdin', '--no-interactive', '--offline-mode', 'shazam', '--no-add-trailers', '-m', tfile]
+            parser = b4.command.setup_parser()
+
+            cmdargs = parser.parse_args(b4args)
+            with pytest.raises(SystemExit) as e:
+                b4.mbox.main(cmdargs)
+                assert e.value.code == 0
+
+        cfile = os.path.join(sampledir, f'{compareout}.verify')
+        assert os.path.exists(cfile)
+
+        parser = b4.command.setup_parser()
+        b4args = ['--no-stdin', '--no-interactive', '--offline-mode', 'trailers', '--update', '-m', mfile] + trargs
+        cmdargs = parser.parse_args(b4args)
+>       b4.ez.cmd_trailers(cmdargs)
+
+/app/src/tests/test_ez.py:74:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+/app/src/b4/ez.py:3109: in cmd_trailers
+    update_trailers(cmdargs)
+/app/src/b4/ez.py:1347: in update_trailers
+    run_frf(frf)
+/app/src/b4/ez.py:131: in run_frf
+    frf.run()
+/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/git_filter_repo.py:4875: in run
+    self._run_sanity_checks()
+/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/git_filter_repo.py:3276: in _run_sanity_checks
+    self._config_settings = GitUtils.get_config_settings(target_working_dir)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+repo_working_dir = b'.'
+
+    @staticmethod
+    def get_config_settings(repo_working_dir):
+      output = ''
+      try:
+        output = subproc.check_output('git config --list'.split(),
+                                      cwd=repo_working_dir)
+      except subprocess.CalledProcessError as e: # pragma: no cover
+        raise SystemExit('fatal: {}'.format(e))
+
+      # FIXME: Ignores multi-valued keys, just let them overwrite for now
+>     return dict(line.split(b'=', maxsplit=1)
+                  for line in output.strip().split(b"\n"))
+E     ValueError: dictionary update sequence element #15 has length 1; 2 is required
+
+/home/jules/.pyenv/versions/3.12.12/lib/python3.12/site-packages/git_filter_repo.py:1692: ValueError
+------------------------------ Captured log setup ------------------------------
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-parse --show-toplevel
+DEBUG    b4:__init__.py:2841 Running git --no-pager clone --branch master /app/src/tests/samples/gitdir.bundle /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo
+DEBUG    b4:__init__.py:2841 Running git --no-pager --git-dir /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo/.git config --replace-all user.name Test Override
+DEBUG    b4:__init__.py:2841 Running git --no-pager --git-dir /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo/.git config --replace-all user.email test-override@example.com
+DEBUG    b4:__init__.py:2841 Running git --no-pager status --porcelain=v1 --untracked-files=no
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.master\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.master\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.master\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.master\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.master\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager checkout -b b4/pytest HEAD
+DEBUG    b4:__init__.py:2900 Stderr: Switched to a new branch 'b4/pytest'
+
+INFO     b4:ez.py:457 Created new branch b4/pytest
+DEBUG    b4:__init__.py:2841 Running git --no-pager config --replace-all branch.b4/pytest.b4-prep-cover-strategy branch-description
+INFO     b4:ez.py:585 Created the default cover letter, you can edit with --edit-cover.
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:752 Got strategy=branch-description from branch-config
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config --replace-all branch.b4/pytest.description EDITME: cover title for pytest
+
+# Describe the purpose of this series. The information you put here
+# will be used by the project maintainer to make a decision whether
+# your patches should be reviewed, and in what priority order. Please be
+# very detailed and link to any relevant discussions or sites that the
+# maintainer can review to better understand your proposed changes. If you
+# only have a single patch in your series, the contents of the cover
+# letter will be appended to the "under-the-cut" portion of the patch.
+
+# Lines starting with # will be removed from the cover letter. You can
+# use them to add notes or reminders to yourself. If you want to use
+# markdown headers in your cover letter, start the line with ">#".
+
+# You can add trailers to the cover letter. Any email addresses found in
+# these trailers will be added to the addresses specified/generated
+# during the b4 send stage. You can also run "b4 prep --auto-to-cc" to
+# auto-populate the To: and Cc: trailers based on the code being
+# modified.
+
+Signed-off-by: Test Override <test-override@example.com>
+
+
+DEBUG    b4:__init__.py:2841 Running git --no-pager config --replace-all branch.b4/pytest.b4-tracking {"series": {"revision": 1, "change-id": "20260113-pytest-d5c85095518c", "prefixes": [], "presubject": "", "base-branch": "master"}}
+INFO     b4:ez.py:728 Updated branch description and tracking info.
+------------------------------ Captured log call -------------------------------
+INFO     b4:mbox.py:127 Analyzing 6 messages in the thread
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 0/4] This is a cover for test series 1
+DEBUG    b4:__init__.py:457             msgid: 20221025-test1-v1-0-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:468   adding as v1 cover letter
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:457             msgid: 20221025-test1-v1-1-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:480   fixed revision to v1
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:457             msgid: 20221025-test1-v1-2-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:457             msgid: 20221025-test1-v1-3-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:457             msgid: 20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:__init__.py:453 Looking at: Re: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:457             msgid: fwup1@example.org
+DEBUG    b4:__init__.py:461   adding to followups
+DEBUG    b4:__init__.py:357 Analyzing follow-up: Re: [PATCH 4/4] Minor typo changes imitation (follow.upper@example.org)
+DEBUG    b4:__init__.py:365 fmsg.in_reply_to=20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:376 Found in-reply-to 20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org in msgid_map
+DEBUG    b4:__init__.py:1394 Examining: Reviewed-by: Follow Upper <follow.upper@example.org>
+DEBUG    b4:__init__.py:1401   trailer email match with follow.upper@example.org
+DEBUG    b4:__init__.py:386  Parent: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:387  Trailers:
+DEBUG    b4:__init__.py:389   Reviewed-by: Follow Upper <follow.upper@example.org>
+DEBUG    b4:__init__.py:419 Analyzing trailer_map (0 entries)
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:423   matching patch_id a3e5de1d88abbda96c71d256921b765b2d7b6ce1 from: [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:423   matching patch_id fd7df4b722d24c0cc93d5af325277ffe29281fbc from: [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:423   matching patch_id 4875587d9d24751d44e816a7002e1abd05d24652 from: [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:423   matching patch_id da834906a859a6ce15c60c78f1290a2ec2bf9e29 from: [PATCH 4/4] Minor typo changes imitation
+INFO     b4:__init__.py:692 Checking attestation on all messages, may take a moment...
+DEBUG    b4:__init__.py:1465 Loading attestation: [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:1471 Attestors: 0
+DEBUG    b4:__init__.py:1465 Loading attestation: [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:1471 Attestors: 0
+DEBUG    b4:__init__.py:1465 Loading attestation: [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:1471 Attestors: 0
+DEBUG    b4:__init__.py:1465 Loading attestation: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:1471 Attestors: 0
+INFO     b4:__init__.py:746 ---
+INFO     b4:__init__.py:786   [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:2841 Running git --no-pager mailinfo --encoding=UTF-8 --scissors /tmp/tmp2125xcyx/m /tmp/tmp2125xcyx/p
+INFO     b4:__init__.py:786   [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:2841 Running git --no-pager mailinfo --encoding=UTF-8 --scissors /tmp/tmp45wuharh/m /tmp/tmp45wuharh/p
+INFO     b4:__init__.py:786   [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:2841 Running git --no-pager mailinfo --encoding=UTF-8 --scissors /tmp/tmp72gu37iz/m /tmp/tmp72gu37iz/p
+INFO     b4:__init__.py:786   [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:2841 Running git --no-pager mailinfo --encoding=UTF-8 --scissors /tmp/tmpru8mvx1u/m /tmp/tmpru8mvx1u/p
+INFO     b4:__init__.py:835   ---
+INFO     b4:__init__.py:837   NOTE: install dkimpy for DKIM signature verification
+INFO     b4:__init__.py:839   NOTE: install patatt for end-to-end signature verification
+INFO     b4:mbox.py:243 ---
+CRITICAL b4:mbox.py:246 Total patches: 4
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-parse --show-toplevel
+CRITICAL b4:mbox.py:281 ---
+DEBUG    b4:__init__.py:2835 Changing dir to /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo
+DEBUG    b4:__init__.py:2841 Running git --no-pager --git-dir /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo/.git am --signoff --patch-format=mboxrd
+DEBUG    b4:__init__.py:2845 Changing back into /tmp/pytest-of-jules/pytest-11/test_trailers_trailers_thread_0/repo
+INFO     b4:mbox.py:379 Applying: Remove line 2 from file2
+Applying: Add more lines to file 1
+Applying: Add some paragraphs to lipsum
+Applying: Minor typo changes imitation
+DEBUG    b4:mbox.py:568 Wrote 20221025_konstantin_this_is_a_cover_for_test_series_1.am for thanks tracking
+DEBUG    b4:__init__.py:2841 Running git --no-pager status --porcelain=v1 --untracked-files=no
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-parse HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:752 Got strategy=branch-description from branch-config
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:752 Got strategy=branch-description from branch-config
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:ez.py:301 Finding the fork-point with master
+DEBUG    b4:__init__.py:2841 Running git --no-pager merge-base --fork-point master
+DEBUG    b4:ez.py:311 Fork-point between b4/pytest and master is f435c12df7c0ecf20ab8937859e63cddffacabb4
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-list f435c12df7c0ecf20ab8937859e63cddffacabb4..
+DEBUG    b4:ez.py:1073 series_start: f435c12df7c0ecf20ab8937859e63cddffacabb4, commitcount=4
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:752 Got strategy=branch-description from branch-config
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:688 tracking data: {'series': {'revision': 1, 'change-id': '20260113-pytest-d5c85095518c', 'prefixes': [], 'presubject': '', 'base-branch': 'master'}}
+DEBUG    b4:__init__.py:2841 Running git --no-pager symbolic-ref -q HEAD
+DEBUG    b4:__init__.py:2841 Running git --no-pager config -z --get-regexp branch\.b4/pytest\..*
+DEBUG    b4:ez.py:752 Got strategy=branch-description from branch-config
+DEBUG    b4:__init__.py:2841 Running git --no-pager log --no-abbrev-commit --format=%H %ce %p f435c12df7c0ecf20ab8937859e63cddffacabb4..
+DEBUG    b4:ez.py:1162 Considering commit line: 31effa4f98c8016a11c2aeb345e0da8418d298f9 test-override@example.com 99c9706
+DEBUG    b4:ez.py:1162 Considering commit line: 99c9706fea6a2e990feb023803223b697e98faba test-override@example.com ae7b6c6
+DEBUG    b4:ez.py:1162 Considering commit line: ae7b6c6bc3df45a8fb4e364fab149be48c754bca test-override@example.com f7055a5
+DEBUG    b4:ez.py:1162 Considering commit line: f7055a50ce9f6aa94333436968dafa6113051d95 test-override@example.com f435c12
+DEBUG    b4:ez.py:1173 Will use f7055a50ce9f6aa94333436968dafa6113051d95 as the start of the range
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-parse f7055a50ce9f6aa94333436968dafa6113051d95~1
+DEBUG    b4:ez.py:1182 Start of the range: f435c12df7c0ecf20ab8937859e63cddffacabb4
+DEBUG    b4:ez.py:1183 End of the range: 31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-list --no-merges --reverse f435c12df7c0ecf20ab8937859e63cddffacabb4..31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:__init__.py:2841 Running git --no-pager version
+DEBUG    b4:__init__.py:3709 showargs=['--format=email', '--binary', '--patch-with-stat', '--encoding=utf-8', '--find-renames', '--default-prefix', '--no-mailmap']
+DEBUG    b4:__init__.py:2841 Running git --no-pager show --format=email --binary --patch-with-stat --encoding=utf-8 --find-renames --default-prefix --no-mailmap f7055a50ce9f6aa94333436968dafa6113051d95
+DEBUG    b4:__init__.py:2841 Running git --no-pager version
+DEBUG    b4:__init__.py:3709 showargs=['--format=email', '--binary', '--patch-with-stat', '--encoding=utf-8', '--find-renames', '--default-prefix', '--no-mailmap']
+DEBUG    b4:__init__.py:2841 Running git --no-pager show --format=email --binary --patch-with-stat --encoding=utf-8 --find-renames --default-prefix --no-mailmap ae7b6c6bc3df45a8fb4e364fab149be48c754bca
+DEBUG    b4:__init__.py:2841 Running git --no-pager version
+DEBUG    b4:__init__.py:3709 showargs=['--format=email', '--binary', '--patch-with-stat', '--encoding=utf-8', '--find-renames', '--default-prefix', '--no-mailmap']
+DEBUG    b4:__init__.py:2841 Running git --no-pager show --format=email --binary --patch-with-stat --encoding=utf-8 --find-renames --default-prefix --no-mailmap 99c9706fea6a2e990feb023803223b697e98faba
+DEBUG    b4:__init__.py:2841 Running git --no-pager version
+DEBUG    b4:__init__.py:3709 showargs=['--format=email', '--binary', '--patch-with-stat', '--encoding=utf-8', '--find-renames', '--default-prefix', '--no-mailmap']
+DEBUG    b4:__init__.py:2841 Running git --no-pager show --format=email --binary --patch-with-stat --encoding=utf-8 --find-renames --default-prefix --no-mailmap 31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:__init__.py:2841 Running git --no-pager --version
+DEBUG    b4:__init__.py:3742   [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:3742   [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:3742   [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:3742   [PATCH 4/4] Minor typo changes imitation
+INFO     b4:ez.py:1199 Finding code-review trailers for 5 commits...
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 0/4] cover
+DEBUG    b4:__init__.py:457             msgid: 176830610968.34015.17341884061479941275@b4
+DEBUG    b4:__init__.py:468   adding as v1 cover letter
+DEBUG    b4:ez.py:1204   [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:457             msgid: f7055a50ce9f6aa94333436968dafa6113051d95
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:ez.py:1204   [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:457             msgid: ae7b6c6bc3df45a8fb4e364fab149be48c754bca
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:ez.py:1204   [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:457             msgid: 99c9706fea6a2e990feb023803223b697e98faba
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:ez.py:1204   [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:453 Looking at: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:457             msgid: 31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:__init__.py:503   adding as patch
+DEBUG    b4:ez.py:1211 Skipping None or empty patch-id in unknown message
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+INFO     b4:__init__.py:4667 Analyzing 6 code-review messages
+DEBUG    b4:__init__.py:4670   new message: 20221025-test1-v1-0-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4672   skipping non-reply: 20221025-test1-v1-0-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4670   new message: 20221025-test1-v1-1-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4672   skipping non-reply: 20221025-test1-v1-1-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4670   new message: 20221025-test1-v1-2-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4672   skipping non-reply: 20221025-test1-v1-2-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4670   new message: 20221025-test1-v1-3-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4672   skipping non-reply: 20221025-test1-v1-3-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4670   new message: 20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4672   skipping non-reply: 20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4670   new message: fwup1@example.org
+DEBUG    b4:__init__.py:4679 references: ['20221025-test1-v1-0-e4f28f57990c@linuxfoundation.org', '20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org']
+DEBUG    b4:__init__.py:4689   looking at parent ref: 20221025-test1-v1-4-e4f28f57990c@linuxfoundation.org
+DEBUG    b4:__init__.py:4692   subj: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:2841 Running git --no-pager patch-id --stable
+DEBUG    b4:__init__.py:4704   pqpid: da834906a859a6ce15c60c78f1290a2ec2bf9e29
+DEBUG    b4:__init__.py:4710   matched patch-id da834906a859a6ce15c60c78f1290a2ec2bf9e29 to Re: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:1394 Examining: Reviewed-by: Follow Upper <follow.upper@example.org>
+DEBUG    b4:__init__.py:1401   trailer email match with follow.upper@example.org
+DEBUG    b4:ez.py:1249 Adding ['Reviewed-by: Follow Upper <follow.upper@example.org>'] to 31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:ez.py:1253 Will query by change-id
+DEBUG    b4:__init__.py:419 Analyzing trailer_map (0 entries)
+DEBUG    b4:__init__.py:423   matching patch_id a3e5de1d88abbda96c71d256921b765b2d7b6ce1 from: [PATCH 1/4] Remove line 2 from file2
+DEBUG    b4:__init__.py:423   matching patch_id fd7df4b722d24c0cc93d5af325277ffe29281fbc from: [PATCH 2/4] Add more lines to file 1
+DEBUG    b4:__init__.py:423   matching patch_id 4875587d9d24751d44e816a7002e1abd05d24652 from: [PATCH 3/4] Add some paragraphs to lipsum
+DEBUG    b4:__init__.py:423   matching patch_id da834906a859a6ce15c60c78f1290a2ec2bf9e29 from: [PATCH 4/4] Minor typo changes imitation
+INFO     b4:ez.py:1266 ---
+DEBUG    b4:ez.py:1273 No new follow-up trailers in: Remove line 2 from file2
+DEBUG    b4:ez.py:1273 No new follow-up trailers in: Add more lines to file 1
+DEBUG    b4:ez.py:1273 No new follow-up trailers in: Add some paragraphs to lipsum
+INFO     b4:ez.py:1275 Minor typo changes imitation
+INFO     b4:ez.py:1291   + Reviewed-by: Follow Upper <follow.upper@example.org>
+INFO     b4:ez.py:1292     via: https://lore.kernel.org/all/fwup1@example.org
+DEBUG    b4:__init__.py:2841 Running git --no-pager rev-parse 31effa4f98c8016a11c2aeb345e0da8418d298f9~1
+DEBUG    b4:ez.py:1320 Will update trailers starting from 99c9706fea6a2e990feb023803223b697e98faba
+CRITICAL b4:ez.py:1324 ---
+INFO     b4:ez.py:1335   Minor typo changes imitation
+DEBUG    b4:ez.py:1336   commit: 31effa4f98c8016a11c2aeb345e0da8418d298f9
+DEBUG    b4:__init__.py:1465 Loading attestation: Re: [PATCH 4/4] Minor typo changes imitation
+DEBUG    b4:__init__.py:1471 Attestors: 0
+INFO     b4:__init__.py:2423     + Reviewed-by: Follow Upper <follow.upper@example.org>
+DEBUG    b4:__init__.py:2424       origin: fwup1@example.org
+DEBUG    b4:ez.py:1340 commit=31effa4f98c8016a11c2aeb345e0da8418d298f9, message=Minor typo changes imitation
+
+Life imitatus artem.
+
+Signed-off-by: Konstantin Ryabitsev <konstantin@linuxfoundation.org>
+Reviewed-by: Follow Upper <follow.upper@example.org>
+Signed-off-by: Test Override <test-override@example.com>
+
+INFO     b4:ez.py:1342 ---
+INFO     b4:ez.py:1346 Invoking git-filter-repo to update trailers.
+DEBUG    b4:ez.py:130 Running git-filter-repo...
+=========================== short test summary info ============================
+FAILED src/tests/test_ez.py::test_trailers[trailers-thread-with-followups-None-None-trargs0-compareargs0-trailers-thread-with-followups-b4cfg0]
+======================= 1 failed, 3 deselected in 0.94s ========================

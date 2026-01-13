@@ -2434,7 +2434,7 @@ class LoreMessage:
                 logger.info('    + %s', sobtr.as_string(omit_extinfo=True))
 
         if omit_trailers and fixtrailers:
-            for ltr in fixtrailers:
+            for ltr in list(fixtrailers):
                 if ltr.lname in omit_trailers:
                     fixtrailers.remove(ltr)
 
@@ -3670,7 +3670,8 @@ def git_range_to_patches(gitdir: Optional[str], start: str, end: str,
                          extrahdrs: Optional[List[Tuple[str, str]]] = None,
                          ignore_commits: Optional[Set[str]] = None,
                          limit_committer: Optional[str] = None,
-                         presubject: Optional[str] = None) -> List[Tuple[str, EmailMessage]]:
+                         presubject: Optional[str] = None,
+                         omit_trailers: Optional[List[str]] = None) -> List[Tuple[str, EmailMessage]]:
     gitargs = ['rev-list', '--no-merges', '--reverse']
     if limit_committer:
         gitargs += ['-F', f'--committer={limit_committer}']
@@ -3774,6 +3775,14 @@ def git_range_to_patches(gitdir: Optional[str], start: str, end: str,
 
         if msgid_tpt:
             msg.add_header('Message-Id', msgid_tpt % str(lsubject.counter))
+
+        if omit_trailers:
+            # We need a message-id for LoreMessage to work
+            if not msg.get('Message-Id'):
+                msg.add_header('Message-Id', f'<{commit}@b4.temp>')
+            lmsg = LoreMessage(msg)
+            lmsg.fix_trailers(omit_trailers=omit_trailers)
+            msg.set_payload(lmsg.body, charset='utf-8')
 
     return patches
 

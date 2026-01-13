@@ -1570,6 +1570,10 @@ def get_prep_branch_as_patches(movefrom: bool = True, thread: bool = True, addtr
                                expandprereqs: bool = True,
                                ) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]], str, List[Tuple[str, EmailMessage]]]:
     cover, tracking = load_cover(strip_comments=True, usebranch=usebranch)
+    config = b4.get_main_config()
+    omit_trailers = config.get('omit-trailers')
+    if isinstance(omit_trailers, str):
+        omit_trailers = [x.strip().lower() for x in omit_trailers.split(',')]
 
     if prefixes is None:
         prefixes = list()
@@ -1604,7 +1608,8 @@ def get_prep_branch_as_patches(movefrom: bool = True, thread: bool = True, addtr
                                       seriests=seriests,
                                       mailfrom=mailfrom,
                                       ignore_commits=ignore_commits,
-                                      presubject=presubject)
+                                      presubject=presubject,
+                                      omit_trailers=omit_trailers)
 
     base_commit, _, _, _, shortlog, diffstat = get_series_details(start_commit=start_commit,
                                                                   usebranch=usebranch)
