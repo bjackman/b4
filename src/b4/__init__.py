@@ -3784,9 +3784,20 @@ def git_range_to_patches(gitdir: Optional[str], start: str, end: str,
         if msgid_tpt:
             msg.add_header('Message-Id', msgid_tpt % str(lsubject.counter))
 
+        # Apply trailer logic (including b4.omit-trailers)
+        # LoreMessage requires a Message-ID, so we ensure one exists temporarily
+        added_mid = False
+        if not msg.get('Message-Id'):
+            # Use add_header instead of __setitem__ just in case
+            msg.add_header('Message-Id', f'<temp-{time.time()}-{counter}@b4.local>')
+            added_mid = True
+
         lmsg = LoreMessage(msg)
         lmsg.fix_trailers()
         msg.set_payload(lmsg.body, charset='utf-8')
+
+        if added_mid:
+            del msg['Message-Id']
 
     return patches
 
